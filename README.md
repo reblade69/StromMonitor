@@ -18,7 +18,7 @@ IP-Symcon-Modul, das automatisch alle Stromverbräuche von Aktoren und Gerätein
 
 ## Funktionsumfang
 
-- **Automatische Erkennung** aller Float- und Integer-Variablen mit Leistungs- (W, kW) oder Zähler-Einheit (Wh, kWh) anhand des Variablenprofils.
+- **Automatische Erkennung** aller Float- und Integer-Variablen mit Leistungs- (mW, W, kW) oder Zähler-Einheit (mWh, Wh, kWh) anhand des Variablenprofils.
 - **Eigene Profile:** Die Erkennung lässt sich über Listen zusätzlicher Profilnamen erweitern.
 - **Nur Aktoren:** Auf Wunsch werden nur Variablen berücksichtigt, die direkt unter einer Geräteinstanz liegen.
 - **Ausschlussliste** für einzelne Variablen oder komplette Instanzen (zum Beispiel Hauptzähler).
@@ -31,7 +31,7 @@ IP-Symcon-Modul, das automatisch alle Stromverbräuche von Aktoren und Gerätein
 ## Voraussetzungen
 
 - IP-Symcon ab Version 6.0 (getestet ist noch nichts auf einer echten Installation, siehe [Hinweise](#tipps-und-bekannte-einschränkungen))
-- Die Verbrauchsvariablen der Geräte haben ein Profil mit Einheit **W**, **kW**, **Wh** oder **kWh** (oder ein Profil, das in den Zusatzlisten eingetragen ist).
+- Die Verbrauchsvariablen der Geräte haben ein Profil mit Einheit **mW**, **W**, **kW**, **mWh**, **Wh** oder **kWh** (oder ein Profil, das in den Zusatzlisten eingetragen ist).
 
 ## Installation
 
@@ -125,4 +125,5 @@ SPM_Update(12345);
 
 | Version | Änderung |
 | --- | --- |
+| 1.1 | Einheiten mW und mWh werden erkannt (z. B. Matter-Steckdosen) |
 | 1.0 | Erste Version: automatische Erkennung, HTML-Übersicht, Summenvariablen |

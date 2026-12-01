@@ -18,7 +18,7 @@ An IP-Symcon module that automatically finds the power consumption of all actuat
 
 ## Features
 
-- **Automatic detection** of all float and integer variables with a power unit (W, kW) or an energy counter unit (Wh, kWh), based on the variable profile.
+- **Automatic detection** of all float and integer variables with a power unit (mW, W, kW) or an energy counter unit (mWh, Wh, kWh), based on the variable profile.
 - **Custom profiles:** detection can be extended with lists of additional profile names.
 - **Actuators only:** optionally, only variables located directly below a device instance are considered.
 - **Exclusion list** for single variables or whole instances (for example a main meter).
@@ -31,7 +31,7 @@ An IP-Symcon module that automatically finds the power consumption of all actuat
 ## Requirements
 
 - IP-Symcon 6.0 or newer (not yet tested on a real installation, see [notes](#tips-and-known-limitations))
-- The consumption variables of your devices use a profile with the unit **W**, **kW**, **Wh** or **kWh** (or a profile that is listed in the additional profile lists).
+- The consumption variables of your devices use a profile with the unit **mW**, **W**, **kW**, **mWh**, **Wh** or **kWh** (or a profile that is listed in the additional profile lists).
 
 ## Installation
 
@@ -127,4 +127,5 @@ SPM_Update(12345);
 
 | Version | Change |
 | --- | --- |
+| 1.1 | Units mW and mWh are detected (for example Matter plugs) |
 | 1.0 | First version: automatic detection, HTML overview, total variables |

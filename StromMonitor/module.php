@@ -127,12 +127,16 @@ class StromMonitor extends IPSModule
             $kind   = null;
             $factor = 1.0;
 
-            if (in_array($unit, ['w', 'kw'], true)) {
+            // Umrechnung auf W (Leistung) bzw. kWh (Zähler); mW/mWh kommen z. B. von Matter-Geräten
+            $powerFactors  = ['mw' => 0.001, 'w' => 1.0, 'kw' => 1000.0];
+            $energyFactors = ['mwh' => 0.000001, 'wh' => 0.001, 'kwh' => 1.0];
+
+            if (isset($powerFactors[$unit])) {
                 $kind   = 'power';
-                $factor = $unit === 'kw' ? 1000.0 : 1.0;
-            } elseif (in_array($unit, ['wh', 'kwh'], true)) {
+                $factor = $powerFactors[$unit];
+            } elseif (isset($energyFactors[$unit])) {
                 $kind   = 'energy';
-                $factor = $unit === 'wh' ? 0.001 : 1.0;
+                $factor = $energyFactors[$unit];
             } elseif ($profile !== '' && in_array($profile, $powerProfiles, true)) {
                 $kind = 'power';
             } elseif ($profile !== '' && in_array($profile, $energyProfiles, true)) {
