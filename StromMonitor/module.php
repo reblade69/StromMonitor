@@ -302,7 +302,7 @@ HTML;
             'sumLabel'   => 'Gesamt (' . $active . ' aktiv)',
             'sumPower'   => $this->FormatPower($totalPower),
             'sumEnergy'  => number_format($totalEnergy, 2, ',', '.') . ' kWh',
-            'stand'      => 'Stand: ' . date('d.m.Y H:i'),
+            'stand'      => 'Stand: ' . date('d.m.Y H:i') . ' · Kachel v1.4',
         ]);
     }
 
