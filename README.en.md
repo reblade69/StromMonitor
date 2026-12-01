@@ -86,7 +86,7 @@ After the first save, the first detection runs automatically. After that, the ti
 | Refresh | Interval in seconds. `0` means manual only, otherwise at least 2 seconds. Default: 60. Values are read fresh on every refresh; the search for new devices only runs every 5 minutes. |
 | Power below this value counts as standby/off | Threshold in watts for "active". Default: 1 W |
 | Highlight from | Power in watts above which a row is highlighted. Default: 1000 W |
-| Sorting | Consumption descending, name A-Z, or location / name |
+| Sorting | Consumption descending (order is recalculated at most every 30 seconds so rows do not jump), name A-Z, or location / name |
 | Hide devices in standby | Hides rows below the standby threshold. |
 | Show table with meter readings | Additionally shows the meter readings in kWh. |
 | Show location | Shows the object tree path below the device name. |
@@ -134,6 +134,7 @@ SPM_Update(12345);
 
 | Version | Change |
 | --- | --- |
+| 1.4 | Calmer tile: consumption sorting holds for 30 s, fixed column widths, no bold switching |
 | 1.3 | Tile now updates single cells instead of the whole table (no more flicker) |
 | 1.2 | Flicker-free tile visualization, cached device list (short intervals from 2 s), new command `SPM_Rescan` |
 | 1.1 | Units mW and mWh are detected (for example Matter plugs) |

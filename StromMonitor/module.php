@@ -98,20 +98,22 @@ class StromMonitor extends IPSModule
         $tpl = <<<'HTML'
 <style>
 .spm{font-family:inherit;color:inherit;width:100%}
-.spm table{width:100%;border-collapse:collapse;margin-bottom:14px}
+.spm table{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:14px}
 .spm th{text-align:left;font-size:.8em;opacity:.7;padding:4px 6px;border-bottom:2px solid rgba(128,128,128,.5)}
 .spm td{padding:5px 6px;border-bottom:1px solid rgba(128,128,128,.25);vertical-align:top}
 .spm .r{text-align:right;white-space:nowrap}
 .spm .sub{font-size:.75em;opacity:.6}
 .spm tr.off{opacity:.45}
-.spm tr.high{color:#e67e22;font-weight:bold}
-.spm tr.on{font-weight:bold}
+.spm tr.high{color:#e67e22}
+.spm td{overflow-wrap:anywhere}
+.spm .v,.spm .u,.spm .r{font-variant-numeric:tabular-nums}
 .spm .sum td{border-top:2px solid rgba(128,128,128,.5);font-weight:bold}
 .spm h4{margin:8px 0 4px 0}
 </style>
 <div class="spm">
 <h4>Aktuelle Leistung</h4>
 <table>
+<colgroup><col><col style="width:8.5em"><col style="width:6.5em"></colgroup>
 <thead><tr><th>Gerät</th><th class="r">Leistung</th><th class="r">Aktualisiert</th></tr></thead>
 <tbody id="spm-power"></tbody>
 <tbody><tr id="spm-power-empty" class="sub" style="display:none"><td colspan="3">Keine Leistungsvariablen gefunden.</td></tr></tbody>
@@ -120,6 +122,7 @@ class StromMonitor extends IPSModule
 <div id="spm-energy-wrap">
 <h4>Zählerstände</h4>
 <table>
+<colgroup><col><col style="width:8.5em"><col style="width:6.5em"></colgroup>
 <thead><tr><th>Gerät</th><th class="r">Zählerstand</th><th class="r">Aktualisiert</th></tr></thead>
 <tbody id="spm-energy"></tbody>
 <tbody><tr id="spm-energy-empty" class="sub" style="display:none"><td colspan="3">Keine Zählervariablen gefunden.</td></tr></tbody>
@@ -181,6 +184,31 @@ HTML;
     }
 
     private const RESCAN_SECONDS = 300;
+    private const SORT_HOLD_SECONDS = 30;
+
+    /**
+     * Sortiert die Liste. Bei "Verbrauch absteigend" bleibt die Reihenfolge kurz stehen,
+     * damit die Zeilen nicht bei jeder kleinen Wertänderung die Plätze tauschen.
+     */
+    private function SortHeld(array &$items, int $mode, string $key): void
+    {
+        if ($mode !== 0) {
+            $this->SortItems($items, $mode, true);
+            return;
+        }
+
+        $ids   = array_column($items, 'id');
+        $saved = json_decode($this->GetBuffer('Order_' . $key), true);
+        if (is_array($saved) && (time() - $saved['t']) < self::SORT_HOLD_SECONDS
+            && count($saved['ids']) === count($ids) && !array_diff($ids, $saved['ids'])) {
+            $pos = array_flip($saved['ids']);
+            usort($items, fn($a, $b) => $pos[$a['id']] <=> $pos[$b['id']]);
+            return;
+        }
+
+        $this->SortItems($items, 0, true);
+        $this->SetBuffer('Order_' . $key, json_encode(['t' => time(), 'ids' => array_column($items, 'id')]));
+    }
 
     private function GetItems(bool $force): array
     {
@@ -286,8 +314,8 @@ HTML;
         $energy = array_values(array_filter($items, fn($i) => $i['kind'] === 'energy'));
 
         $sort = $this->ReadPropertyInteger('SortMode');
-        $this->SortItems($power, $sort, true);
-        $this->SortItems($energy, $sort === 0 ? 0 : $sort, true);
+        $this->SortHeld($power, $sort, 'power');
+        $this->SortHeld($energy, $sort, 'energy');
 
         $minPower = $this->ReadPropertyFloat('MinPower');
 

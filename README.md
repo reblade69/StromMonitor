@@ -86,7 +86,7 @@ Nach dem ersten Speichern läuft die erste Erkennung automatisch. Danach aktuali
 | Aktualisierung | Intervall in Sekunden. `0` bedeutet nur manuell, ansonsten mindestens 2 Sekunden. Standard: 60. Die Werte werden bei jeder Aktualisierung frisch gelesen, die Suche nach neuen Geräten läuft nur alle 5 Minuten. |
 | Leistung unter diesem Wert gilt als Standby/aus | Schwellwert in Watt für „aktiv“. Standard: 1 W |
 | Hervorhebung ab | Leistung in Watt, ab der eine Zeile farblich hervorgehoben wird. Standard: 1000 W |
-| Sortierung | Verbrauch absteigend, Name A-Z oder Ort / Name |
+| Sortierung | Verbrauch absteigend (Reihenfolge wird höchstens alle 30 Sekunden neu berechnet, damit die Zeilen nicht springen), Name A-Z oder Ort / Name |
 | Geräte im Standby ausblenden | Blendet Zeilen unter dem Standby-Schwellwert aus. |
 | Tabelle mit Zählerständen anzeigen | Zeigt zusätzlich die Zählerstände in kWh. |
 | Ort anzeigen | Zeigt den Pfad im Objektbaum unter dem Gerätenamen. |
@@ -132,6 +132,7 @@ SPM_Update(12345);
 
 | Version | Änderung |
 | --- | --- |
+| 1.4 | Ruhigere Kachel: Sortierung nach Verbrauch bleibt 30 s stehen, feste Spaltenbreiten, keine Fettschrift-Wechsel |
 | 1.3 | Kachel aktualisiert nur noch einzelne Zellen statt der ganzen Tabelle (kein Flackern mehr) |
 | 1.2 | Flackerfreie Kachel-Visualisierung, Zwischenspeicher der Geräteliste (schnelle Intervalle ab 2 s), neuer Befehl `SPM_Rescan` |
 | 1.1 | Einheiten mW und mWh werden erkannt (z. B. Matter-Steckdosen) |
