@@ -23,8 +23,19 @@ class StromMonitor extends IPSModule
         $this->RegisterPropertyBoolean('ShowEnergy', true);
         $this->RegisterPropertyBoolean('ShowPath', true);
 
+        // Zwischenspeicher der erkannten Variablen (volle Suche nur alle paar Minuten)
+        $this->RegisterAttributeString('Cache', '[]');
+        $this->RegisterAttributeInteger('CacheTime', 0);
+
         $this->RegisterTimer('Refresh', 0, 'SPM_Update($_IPS[\'TARGET\']);');
         $this->RegisterMessage(0, IPS_KERNELMESSAGE);
+
+        // Kachel-Visualisierung (flackerfrei), ab Symcon 7.0
+        try {
+            $this->SetVisualizationType(1);
+        } catch (\Throwable $e) {
+            // ältere Symcon-Version ohne Kachel-Visualisierung: HTMLBox-Variable funktioniert weiterhin
+        }
     }
 
     public function ApplyChanges()
@@ -37,10 +48,13 @@ class StromMonitor extends IPSModule
         $this->RegisterVariableInteger('ActiveCount', 'Aktive Verbraucher', '', 40);
 
         $sec = $this->ReadPropertyInteger('UpdateInterval');
-        if ($sec > 0 && $sec < 5) {
-            $sec = 5;
+        if ($sec > 0 && $sec < 2) {
+            $sec = 2;
         }
         $this->SetTimerInterval('Refresh', $sec * 1000);
+
+        // Einstellungen können sich geändert haben: Zwischenspeicher verwerfen
+        $this->WriteAttributeInteger('CacheTime', 0);
 
         if (IPS_GetKernelRunlevel() == KR_READY) {
             $this->Update();
@@ -55,11 +69,74 @@ class StromMonitor extends IPSModule
     }
 
     /**
-     * Scannt alle Variablen neu und baut die Übersicht auf.
+     * Aktualisiert die Übersicht. Die Werte werden bei jedem Aufruf frisch gelesen,
+     * die Suche nach neuen Geräten läuft nur alle paar Minuten (siehe Rescan).
      */
     public function Update()
     {
-        $items = $this->Collect();
+        $this->Refresh(false);
+    }
+
+    /**
+     * Sucht alle Variablen neu (z. B. nach dem Anlegen neuer Geräte) und aktualisiert die Übersicht.
+     */
+    public function Rescan()
+    {
+        $this->Refresh(true);
+    }
+
+    /** Inhalt der Kachel-Visualisierung (Symcon 7+) */
+    public function GetVisualizationTile()
+    {
+        $init = json_encode(json_encode(['html' => $this->GetValue('Overview')]));
+        return '<div id="spm-root"></div><script>'
+            . 'function handleMessage(data){try{var o=JSON.parse(data);'
+            . 'document.getElementById("spm-root").innerHTML=o.html;}catch(e){}}'
+            . 'handleMessage(' . $init . ');</script>';
+    }
+
+    private const RESCAN_SECONDS = 300;
+
+    private function GetItems(bool $force): array
+    {
+        $cached = json_decode($this->ReadAttributeString('Cache'), true);
+        $age    = time() - $this->ReadAttributeInteger('CacheTime');
+
+        if ($force || !is_array($cached) || $age > self::RESCAN_SECONDS) {
+            $items = $this->Collect();
+            $store = array_map(function ($i) {
+                unset($i['value'], $i['updated']);
+                return $i;
+            }, $items);
+            $this->WriteAttributeString('Cache', json_encode($store));
+            $this->WriteAttributeInteger('CacheTime', time());
+            return $items;
+        }
+
+        $items = [];
+        foreach ($cached as $i) {
+            if (!IPS_VariableExists($i['id'])) {
+                return $this->GetItems(true);
+            }
+            $i['value']   = (float) GetValue($i['id']) * $i['factor'];
+            $i['updated'] = IPS_GetVariable($i['id'])['VariableUpdated'];
+            $items[]      = $i;
+        }
+        return $items;
+    }
+
+    private function UpdateTile(string $html): void
+    {
+        try {
+            $this->UpdateVisualizationValue(json_encode(['html' => $html]));
+        } catch (\Throwable $e) {
+            // keine Kachel-Visualisierung verfügbar
+        }
+    }
+
+    private function Refresh(bool $force): void
+    {
+        $items = $this->GetItems($force);
 
         $power  = array_values(array_filter($items, fn($i) => $i['kind'] === 'power'));
         $energy = array_values(array_filter($items, fn($i) => $i['kind'] === 'energy'));
@@ -83,7 +160,13 @@ class StromMonitor extends IPSModule
         $this->SetValue('TotalPower', round($totalPower, 1));
         $this->SetValue('TotalEnergy', round((float) $totalEnergy, 3));
         $this->SetValue('ActiveCount', $active);
-        $this->SetValue('Overview', $this->RenderHTML($power, $energy, $totalPower, (float) $totalEnergy, $active));
+
+        // HTML nur schreiben, wenn sich wirklich etwas geändert hat (verhindert unnötiges Neuladen/Flackern)
+        $html = $this->RenderHTML($power, $energy, $totalPower, (float) $totalEnergy, $active);
+        if ($this->GetValue('Overview') !== $html) {
+            $this->SetValue('Overview', $html);
+            $this->UpdateTile($html);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -153,6 +236,7 @@ class StromMonitor extends IPSModule
             $items[] = [
                 'id'      => $id,
                 'kind'    => $kind,
+                'factor'  => $factor,
                 'value'   => (float) GetValue($id) * $factor,
                 'device'  => $isInst ? IPS_GetName($parent) : $varName,
                 'varName' => $varName,
@@ -306,7 +390,7 @@ class StromMonitor extends IPSModule
             $html .= '</table>';
         }
 
-        $html .= '<div class="sub">Stand: ' . date('d.m.Y H:i:s') . '</div></div>';
+        $html .= '<div class="sub">Stand: ' . date('d.m.Y H:i') . '</div></div>';
         return $html;
     }
 }

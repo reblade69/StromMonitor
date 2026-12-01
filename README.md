@@ -27,6 +27,7 @@ IP-Symcon-Modul, das automatisch alle Stromverbräuche von Aktoren und Gerätein
 - **Hervorhebung** von Geräten über einem einstellbaren Leistungswert, optionales Ausblenden von Geräten im Standby.
 - **Summen:** Gesamtleistung, Summe der Zählerstände und Anzahl aktiver Verbraucher als eigene Variablen.
 - **Automatische Aktualisierung** per Timer oder manuell per Funktion bzw. Button.
+- **Kachel-Visualisierung** (Symcon 7+): Die Instanz lässt sich direkt als Kachel einbinden und aktualisiert sich flackerfrei.
 
 ## Voraussetzungen
 
@@ -63,7 +64,7 @@ sudo systemctl restart symcon
 1. Im Objektbaum **Objekt hinzufügen → Instanz** wählen.
 2. Nach **Strom Monitor** suchen und die Instanz anlegen.
 3. Die Konfiguration prüfen (siehe unten) und bestätigen.
-4. Die Variable **Stromverbrauch Übersicht** (HTMLBox) im WebFront oder in der Kachel-Visualisierung einbinden.
+4. Die Instanz selbst als Kachel in die Kachel-Visualisierung einbinden (flackerfrei, empfohlen). Alternativ die Variable **Stromverbrauch Übersicht** (HTMLBox) im klassischen WebFront verwenden. Die HTMLBox lädt bei jeder Änderung komplett neu und kann bei kurzen Intervallen flackern.
 
 Nach dem ersten Speichern läuft die erste Erkennung automatisch. Danach aktualisiert der Timer die Übersicht.
 
@@ -82,7 +83,7 @@ Nach dem ersten Speichern läuft die erste Erkennung automatisch. Danach aktuali
 
 | Einstellung | Beschreibung |
 | --- | --- |
-| Aktualisierung | Intervall in Sekunden. `0` bedeutet nur manuell, ansonsten mindestens 5 Sekunden. Standard: 60 |
+| Aktualisierung | Intervall in Sekunden. `0` bedeutet nur manuell, ansonsten mindestens 2 Sekunden. Standard: 60. Die Werte werden bei jeder Aktualisierung frisch gelesen, die Suche nach neuen Geräten läuft nur alle 5 Minuten. |
 | Leistung unter diesem Wert gilt als Standby/aus | Schwellwert in Watt für „aktiv“. Standard: 1 W |
 | Hervorhebung ab | Leistung in Watt, ab der eine Zeile farblich hervorgehoben wird. Standard: 1000 W |
 | Sortierung | Verbrauch absteigend, Name A-Z oder Ort / Name |
@@ -105,7 +106,13 @@ Nach dem ersten Speichern läuft die erste Erkennung automatisch. Danach aktuali
 SPM_Update(int $InstanzID);
 ```
 
-Scannt alle Variablen neu und baut die Übersicht auf.
+Aktualisiert die Übersicht (Werte frisch gelesen, Geräteliste aus dem Zwischenspeicher).
+
+```php
+SPM_Rescan(int $InstanzID);
+```
+
+Sucht alle Variablen neu, zum Beispiel nach dem Anlegen neuer Geräte.
 
 Beispiel:
 
@@ -125,5 +132,6 @@ SPM_Update(12345);
 
 | Version | Änderung |
 | --- | --- |
+| 1.2 | Flackerfreie Kachel-Visualisierung, Zwischenspeicher der Geräteliste (schnelle Intervalle ab 2 s), neuer Befehl `SPM_Rescan` |
 | 1.1 | Einheiten mW und mWh werden erkannt (z. B. Matter-Steckdosen) |
 | 1.0 | Erste Version: automatische Erkennung, HTML-Übersicht, Summenvariablen |

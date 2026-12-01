@@ -54,7 +54,7 @@
                     "type": "NumberSpinner",
                     "name": "UpdateInterval",
                     "caption": "Aktualisierung",
-                    "suffix": "Sekunden (0 = nur manuell, min. 5)",
+                    "suffix": "Sekunden (0 = nur manuell, min. 2)",
                     "minimum": 0
                 },
                 {
@@ -78,9 +78,18 @@
                     "name": "SortMode",
                     "caption": "Sortierung",
                     "options": [
-                        { "caption": "Verbrauch absteigend", "value": 0 },
-                        { "caption": "Name A-Z", "value": 1 },
-                        { "caption": "Ort / Name", "value": 2 }
+                        {
+                            "caption": "Verbrauch absteigend",
+                            "value": 0
+                        },
+                        {
+                            "caption": "Name A-Z",
+                            "value": 1
+                        },
+                        {
+                            "caption": "Ort / Name",
+                            "value": 2
+                        }
                     ]
                 },
                 {
@@ -106,6 +115,11 @@
             "type": "Button",
             "caption": "Jetzt aktualisieren",
             "onClick": "SPM_Update($id);"
+        },
+        {
+            "type": "Button",
+            "caption": "Geräte neu suchen",
+            "onClick": "SPM_Rescan($id);"
         }
     ],
     "status": []

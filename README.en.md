@@ -27,6 +27,7 @@ An IP-Symcon module that automatically finds the power consumption of all actuat
 - **Highlighting** of devices above a configurable power value, optional hiding of devices in standby.
 - **Totals:** total power, sum of meter readings and number of active consumers as separate variables.
 - **Automatic refresh** via timer, or manually via function or button.
+- **Tile visualization** (Symcon 7+): the instance can be added directly as a tile and refreshes without flicker.
 
 ## Requirements
 
@@ -63,7 +64,7 @@ sudo systemctl restart symcon
 1. In the object tree, choose **Add object → Instance**.
 2. Search for **Strom Monitor** and create the instance.
 3. Check the configuration (see below) and confirm.
-4. Add the variable **Stromverbrauch Übersicht** (HTMLBox) to the WebFront or the tile visualization.
+4. Add the instance itself as a tile to the tile visualization (flicker-free, recommended). Alternatively use the variable **Stromverbrauch Übersicht** (HTMLBox) in the classic WebFront. The HTMLBox reloads completely on every change and can flicker with short intervals.
 
 After the first save, the first detection runs automatically. After that, the timer refreshes the overview.
 
@@ -82,7 +83,7 @@ After the first save, the first detection runs automatically. After that, the ti
 
 | Setting | Description |
 | --- | --- |
-| Refresh | Interval in seconds. `0` means manual only, otherwise at least 5 seconds. Default: 60 |
+| Refresh | Interval in seconds. `0` means manual only, otherwise at least 2 seconds. Default: 60. Values are read fresh on every refresh; the search for new devices only runs every 5 minutes. |
 | Power below this value counts as standby/off | Threshold in watts for "active". Default: 1 W |
 | Highlight from | Power in watts above which a row is highlighted. Default: 1000 W |
 | Sorting | Consumption descending, name A-Z, or location / name |
@@ -107,7 +108,13 @@ The labels in the configuration form are currently in German.
 SPM_Update(int $InstanceID);
 ```
 
-Rescans all variables and rebuilds the overview.
+Refreshes the overview (values are read fresh, the device list comes from the cache).
+
+```php
+SPM_Rescan(int $InstanceID);
+```
+
+Rescans all variables, for example after adding new devices.
 
 Example:
 
@@ -127,5 +134,6 @@ SPM_Update(12345);
 
 | Version | Change |
 | --- | --- |
+| 1.2 | Flicker-free tile visualization, cached device list (short intervals from 2 s), new command `SPM_Rescan` |
 | 1.1 | Units mW and mWh are detected (for example Matter plugs) |
 | 1.0 | First version: automatic detection, HTML overview, total variables |
