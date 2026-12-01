@@ -1,0 +1,112 @@
+{
+    "elements": [
+        {
+            "type": "Label",
+            "caption": "Erkennt automatisch alle Leistungs- (W/kW) und Zähler-Variablen (Wh/kWh) von Geräteinstanzen und zeigt sie in einer HTML-Übersicht an."
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Erkennung",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "ValidationTextBox",
+                    "name": "PowerProfiles",
+                    "caption": "Zusätzliche Profile für Leistung (Komma-getrennt, Einheit W)"
+                },
+                {
+                    "type": "ValidationTextBox",
+                    "name": "EnergyProfiles",
+                    "caption": "Zusätzliche Profile für Zähler (Komma-getrennt, Einheit kWh)"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "OnlyInstanceVariables",
+                    "caption": "Nur Variablen direkt unter Geräte-Instanzen (Aktoren) berücksichtigen"
+                },
+                {
+                    "type": "List",
+                    "name": "ExcludeList",
+                    "caption": "Ausschlüsse (Variable oder ganze Instanz)",
+                    "rowCount": 5,
+                    "add": true,
+                    "delete": true,
+                    "columns": [
+                        {
+                            "name": "ObjectID",
+                            "caption": "Objekt",
+                            "width": "auto",
+                            "add": 0,
+                            "edit": {
+                                "type": "SelectObject"
+                            }
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "ExpansionPanel",
+            "caption": "Darstellung",
+            "expanded": true,
+            "items": [
+                {
+                    "type": "NumberSpinner",
+                    "name": "UpdateInterval",
+                    "caption": "Aktualisierung",
+                    "suffix": "Sekunden (0 = nur manuell, min. 5)",
+                    "minimum": 0
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "MinPower",
+                    "caption": "Leistung unter diesem Wert gilt als Standby/aus",
+                    "suffix": "W",
+                    "digits": 1,
+                    "minimum": 0
+                },
+                {
+                    "type": "NumberSpinner",
+                    "name": "HighPower",
+                    "caption": "Hervorhebung ab",
+                    "suffix": "W",
+                    "digits": 1,
+                    "minimum": 0
+                },
+                {
+                    "type": "Select",
+                    "name": "SortMode",
+                    "caption": "Sortierung",
+                    "options": [
+                        { "caption": "Verbrauch absteigend", "value": 0 },
+                        { "caption": "Name A-Z", "value": 1 },
+                        { "caption": "Ort / Name", "value": 2 }
+                    ]
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "HideStandby",
+                    "caption": "Geräte im Standby/aus ausblenden"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "ShowEnergy",
+                    "caption": "Tabelle mit Zählerständen (kWh) anzeigen"
+                },
+                {
+                    "type": "CheckBox",
+                    "name": "ShowPath",
+                    "caption": "Ort (Objektbaum-Pfad) anzeigen"
+                }
+            ]
+        }
+    ],
+    "actions": [
+        {
+            "type": "Button",
+            "caption": "Jetzt aktualisieren",
+            "onClick": "SPM_Update($id);"
+        }
+    ],
+    "status": []
+}

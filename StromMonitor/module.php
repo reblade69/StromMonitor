@@ -1,0 +1,308 @@
+<?php
+
+declare(strict_types=1);
+
+class StromMonitor extends IPSModule
+{
+    private const VT_INTEGER = 1;
+    private const VT_FLOAT   = 2;
+
+    public function Create()
+    {
+        parent::Create();
+
+        $this->RegisterPropertyString('PowerProfiles', '~Power,~Watt.3680,~Watt.14490');
+        $this->RegisterPropertyString('EnergyProfiles', '~Electricity');
+        $this->RegisterPropertyBoolean('OnlyInstanceVariables', true);
+        $this->RegisterPropertyString('ExcludeList', '[]');
+        $this->RegisterPropertyInteger('UpdateInterval', 60);
+        $this->RegisterPropertyFloat('MinPower', 1.0);
+        $this->RegisterPropertyFloat('HighPower', 1000.0);
+        $this->RegisterPropertyInteger('SortMode', 0);
+        $this->RegisterPropertyBoolean('HideStandby', false);
+        $this->RegisterPropertyBoolean('ShowEnergy', true);
+        $this->RegisterPropertyBoolean('ShowPath', true);
+
+        $this->RegisterTimer('Refresh', 0, 'SPM_Update($_IPS[\'TARGET\']);');
+        $this->RegisterMessage(0, IPS_KERNELMESSAGE);
+    }
+
+    public function ApplyChanges()
+    {
+        parent::ApplyChanges();
+
+        $this->RegisterVariableString('Overview', 'Stromverbrauch Übersicht', '~HTMLBox', 10);
+        $this->RegisterVariableFloat('TotalPower', 'Gesamtleistung', '~Watt.14490', 20);
+        $this->RegisterVariableFloat('TotalEnergy', 'Summe Zählerstände', '~Electricity', 30);
+        $this->RegisterVariableInteger('ActiveCount', 'Aktive Verbraucher', '', 40);
+
+        $sec = $this->ReadPropertyInteger('UpdateInterval');
+        if ($sec > 0 && $sec < 5) {
+            $sec = 5;
+        }
+        $this->SetTimerInterval('Refresh', $sec * 1000);
+
+        if (IPS_GetKernelRunlevel() == KR_READY) {
+            $this->Update();
+        }
+    }
+
+    public function MessageSink($TimeStamp, $SenderID, $Message, $Data)
+    {
+        if ($Message == IPS_KERNELMESSAGE && $Data[0] == KR_READY) {
+            $this->Update();
+        }
+    }
+
+    /**
+     * Scannt alle Variablen neu und baut die Übersicht auf.
+     */
+    public function Update()
+    {
+        $items = $this->Collect();
+
+        $power  = array_values(array_filter($items, fn($i) => $i['kind'] === 'power'));
+        $energy = array_values(array_filter($items, fn($i) => $i['kind'] === 'energy'));
+
+        $sort = $this->ReadPropertyInteger('SortMode');
+        $this->SortItems($power, $sort, true);
+        $this->SortItems($energy, $sort === 0 ? 0 : $sort, true);
+
+        $minPower = $this->ReadPropertyFloat('MinPower');
+
+        $totalPower = 0.0;
+        $active     = 0;
+        foreach ($power as $p) {
+            $totalPower += $p['value'];
+            if ($p['value'] >= $minPower) {
+                $active++;
+            }
+        }
+        $totalEnergy = array_sum(array_column($energy, 'value'));
+
+        $this->SetValue('TotalPower', round($totalPower, 1));
+        $this->SetValue('TotalEnergy', round((float) $totalEnergy, 3));
+        $this->SetValue('ActiveCount', $active);
+        $this->SetValue('Overview', $this->RenderHTML($power, $energy, $totalPower, (float) $totalEnergy, $active));
+    }
+
+    // ------------------------------------------------------------------
+    // Erkennung
+    // ------------------------------------------------------------------
+
+    private function Collect(): array
+    {
+        $powerProfiles  = $this->SplitList($this->ReadPropertyString('PowerProfiles'));
+        $energyProfiles = $this->SplitList($this->ReadPropertyString('EnergyProfiles'));
+        $onlyInstances  = $this->ReadPropertyBoolean('OnlyInstanceVariables');
+        $showEnergy     = $this->ReadPropertyBoolean('ShowEnergy');
+
+        $exclude = [];
+        foreach (json_decode($this->ReadPropertyString('ExcludeList'), true) ?: [] as $row) {
+            if (!empty($row['ObjectID'])) {
+                $exclude[(int) $row['ObjectID']] = true;
+            }
+        }
+
+        $suffixCache = [];
+        $items       = [];
+
+        foreach (IPS_GetVariableList() as $id) {
+            $var = IPS_GetVariable($id);
+            if ($var['VariableType'] !== self::VT_FLOAT && $var['VariableType'] !== self::VT_INTEGER) {
+                continue;
+            }
+
+            $parent = IPS_GetParent($id);
+            if ($parent === $this->InstanceID || isset($exclude[$id]) || isset($exclude[$parent])) {
+                continue;
+            }
+            if ($onlyInstances && !IPS_InstanceExists($parent)) {
+                continue;
+            }
+
+            $profile = $var['VariableCustomProfile'] !== '' ? $var['VariableCustomProfile'] : $var['VariableProfile'];
+            $unit    = $this->DetectUnit($var, $profile, $suffixCache);
+
+            $kind   = null;
+            $factor = 1.0;
+
+            if (in_array($unit, ['w', 'kw'], true)) {
+                $kind   = 'power';
+                $factor = $unit === 'kw' ? 1000.0 : 1.0;
+            } elseif (in_array($unit, ['wh', 'kwh'], true)) {
+                $kind   = 'energy';
+                $factor = $unit === 'wh' ? 0.001 : 1.0;
+            } elseif ($profile !== '' && in_array($profile, $powerProfiles, true)) {
+                $kind = 'power';
+            } elseif ($profile !== '' && in_array($profile, $energyProfiles, true)) {
+                $kind = 'energy';
+            }
+
+            if ($kind === null || ($kind === 'energy' && !$showEnergy)) {
+                continue;
+            }
+
+            $varName = IPS_GetName($id);
+            $isInst  = IPS_InstanceExists($parent);
+
+            $items[] = [
+                'id'      => $id,
+                'kind'    => $kind,
+                'value'   => (float) GetValue($id) * $factor,
+                'device'  => $isInst ? IPS_GetName($parent) : $varName,
+                'varName' => $varName,
+                'path'    => $this->BuildPath($isInst ? $parent : $id),
+                'updated' => $var['VariableUpdated'],
+            ];
+        }
+
+        return $items;
+    }
+
+    /**
+     * Ermittelt die Einheit (klein geschrieben, getrimmt) aus Profil-Suffix
+     * bzw. - falls vorhanden - aus der Darstellung (Symcon 8+).
+     */
+    private function DetectUnit(array $var, string $profile, array &$cache): string
+    {
+        $suffix = '';
+
+        if ($profile !== '') {
+            if (!array_key_exists($profile, $cache)) {
+                $cache[$profile] = IPS_VariableProfileExists($profile)
+                    ? (string) IPS_GetVariableProfile($profile)['Suffix']
+                    : '';
+            }
+            $suffix = $cache[$profile];
+        }
+
+        if ($suffix === '') {
+            foreach (['VariableCustomPresentation', 'VariablePresentation'] as $key) {
+                if (isset($var[$key]) && is_array($var[$key]) && isset($var[$key]['SUFFIX'])) {
+                    $suffix = (string) $var[$key]['SUFFIX'];
+                    break;
+                }
+            }
+        }
+
+        return strtolower(trim($suffix));
+    }
+
+    private function SplitList(string $list): array
+    {
+        return array_values(array_filter(array_map('trim', explode(',', $list)), fn($s) => $s !== ''));
+    }
+
+    private function BuildPath(int $id): string
+    {
+        $parts = [];
+        $p     = IPS_GetParent($id);
+        while ($p > 0) {
+            array_unshift($parts, IPS_GetName($p));
+            $p = IPS_GetParent($p);
+        }
+        return implode(' › ', $parts);
+    }
+
+    private function SortItems(array &$items, int $mode, bool $dummy): void
+    {
+        usort($items, function ($a, $b) use ($mode) {
+            switch ($mode) {
+                case 1:
+                    return strcasecmp($a['device'] . $a['varName'], $b['device'] . $b['varName']);
+                case 2:
+                    return strcasecmp($a['path'] . $a['device'], $b['path'] . $b['device']);
+                default:
+                    return $b['value'] <=> $a['value'];
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------
+    // Darstellung
+    // ------------------------------------------------------------------
+
+    private function FormatPower(float $w): string
+    {
+        if (abs($w) >= 1000) {
+            return number_format($w / 1000, 2, ',', '.') . ' kW';
+        }
+        return number_format($w, 1, ',', '.') . ' W';
+    }
+
+    private function RenderHTML(array $power, array $energy, float $totalPower, float $totalEnergy, int $active): string
+    {
+        $minPower   = $this->ReadPropertyFloat('MinPower');
+        $highPower  = $this->ReadPropertyFloat('HighPower');
+        $hideStdby  = $this->ReadPropertyBoolean('HideStandby');
+        $showPath   = $this->ReadPropertyBoolean('ShowPath');
+        $showEnergy = $this->ReadPropertyBoolean('ShowEnergy');
+        $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+
+        $html  = '<style>
+            .spm{font-family:inherit;color:inherit;width:100%}
+            .spm table{width:100%;border-collapse:collapse;margin-bottom:14px}
+            .spm th{text-align:left;font-size:.8em;opacity:.7;padding:4px 6px;border-bottom:2px solid rgba(128,128,128,.5)}
+            .spm td{padding:5px 6px;border-bottom:1px solid rgba(128,128,128,.25);vertical-align:top}
+            .spm .r{text-align:right;white-space:nowrap}
+            .spm .sub{font-size:.75em;opacity:.6}
+            .spm .off{opacity:.45}
+            .spm .high{color:#e67e22;font-weight:bold}
+            .spm .on{font-weight:bold}
+            .spm .sum td{border-top:2px solid rgba(128,128,128,.5);font-weight:bold}
+            .spm h4{margin:8px 0 4px 0}
+        </style><div class="spm">';
+
+        // --- Leistung ---
+        $html .= '<h4>Aktuelle Leistung</h4><table><tr><th>Gerät</th><th class="r">Leistung</th><th class="r">Aktualisiert</th></tr>';
+        $rows = 0;
+        foreach ($power as $p) {
+            $isOff = $p['value'] < $minPower;
+            if ($isOff && $hideStdby) {
+                continue;
+            }
+            $rows++;
+            $cls = $p['value'] >= $highPower ? 'high' : ($isOff ? 'off' : 'on');
+            $sub = $p['varName'] !== $p['device'] ? $e($p['varName']) : '';
+            if ($showPath && $p['path'] !== '') {
+                $sub .= ($sub !== '' ? ' · ' : '') . $e($p['path']);
+            }
+            $html .= '<tr class="' . $cls . '"><td>' . $e($p['device'])
+                . ($sub !== '' ? '<div class="sub">' . $sub . '</div>' : '')
+                . '</td><td class="r">' . $this->FormatPower($p['value'])
+                . '</td><td class="r sub">' . date('d.m. H:i', $p['updated']) . '</td></tr>';
+        }
+        if ($rows === 0) {
+            $html .= '<tr><td colspan="3" class="sub">Keine Leistungsvariablen gefunden.</td></tr>';
+        }
+        $html .= '<tr class="sum"><td>Gesamt (' . $active . ' aktiv)</td><td class="r">'
+            . $this->FormatPower($totalPower) . '</td><td></td></tr></table>';
+
+        // --- Zähler ---
+        if ($showEnergy) {
+            $html .= '<h4>Zählerstände</h4><table><tr><th>Gerät</th><th class="r">Zählerstand</th><th class="r">Aktualisiert</th></tr>';
+            if (count($energy) === 0) {
+                $html .= '<tr><td colspan="3" class="sub">Keine Zählervariablen gefunden.</td></tr>';
+            }
+            foreach ($energy as $p) {
+                $sub = $p['varName'] !== $p['device'] ? $e($p['varName']) : '';
+                if ($showPath && $p['path'] !== '') {
+                    $sub .= ($sub !== '' ? ' · ' : '') . $e($p['path']);
+                }
+                $html .= '<tr><td>' . $e($p['device'])
+                    . ($sub !== '' ? '<div class="sub">' . $sub . '</div>' : '')
+                    . '</td><td class="r">' . number_format($p['value'], 2, ',', '.') . ' kWh'
+                    . '</td><td class="r sub">' . date('d.m. H:i', $p['updated']) . '</td></tr>';
+            }
+            if (count($energy) > 0) {
+                $html .= '<tr class="sum"><td>Summe</td><td class="r">' . number_format($totalEnergy, 2, ',', '.')
+                    . ' kWh</td><td></td></tr>';
+            }
+            $html .= '</table>';
+        }
+
+        $html .= '<div class="sub">Stand: ' . date('d.m.Y H:i:s') . '</div></div>';
+        return $html;
+    }
+}

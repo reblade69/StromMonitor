@@ -1,0 +1,12 @@
+{
+    "id": "{C4E2A9D1-6B3F-4E07-8A15-9F0D7C2B64E8}",
+    "author": "reblade69",
+    "name": "Strom Monitor",
+    "url": "https://github.com/reblade69/StromMonitor",
+    "version": "1.0",
+    "build": 1,
+    "date": 0,
+    "compatibility": {
+        "version": "6.0"
+    }
+}

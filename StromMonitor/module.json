@@ -1,0 +1,14 @@
+{
+    "id": "{7B3C1E52-4A9D-4F18-9C6E-2D8A5B10F3A7}",
+    "name": "Strom Monitor",
+    "type": 3,
+    "vendor": "",
+    "aliases": [],
+    "parentRequirements": [],
+    "childRequirements": [],
+    "implemented": [],
+    "prefix": "SPM",
+    "url": "",
+    "help": [],
+    "version": "1.0"
+}
