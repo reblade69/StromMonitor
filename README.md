@@ -1,5 +1,7 @@
 # Strom Monitor
 
+**Deutsch** | [English](README.en.md)
+
 IP-Symcon-Modul, das automatisch alle Stromverbräuche von Aktoren und Geräteinstanzen findet und in einer übersichtlichen Tabelle anzeigt. Das Prinzip ist angelehnt an den [Profile Monitor](https://github.com/elueckel/Profile-Monitor) und die Batterie-Überwachung: einmal einrichten, danach erkennt das Modul passende Variablen selbstständig.
 
 ## Inhaltsverzeichnis
