@@ -27,7 +27,7 @@ IP-Symcon-Modul, das automatisch alle Stromverbräuche von Aktoren und Gerätein
 - **Hervorhebung** von Geräten über einem einstellbaren Leistungswert, optionales Ausblenden von Geräten im Standby.
 - **Summen:** Gesamtleistung, Summe der Zählerstände und Anzahl aktiver Verbraucher als eigene Variablen.
 - **Automatische Aktualisierung** per Timer oder manuell per Funktion bzw. Button.
-- **Kachel-Visualisierung** (Symcon 7+): Die Instanz lässt sich direkt als Kachel einbinden und aktualisiert sich flackerfrei.
+- **Kachel-Visualisierung** (Symcon 7+): Die Instanz lässt sich direkt als Kachel einbinden und aktualisiert nur die geänderten Werte in der Tabelle, die Seite selbst wird nicht neu geladen.
 
 ## Voraussetzungen
 
@@ -132,6 +132,7 @@ SPM_Update(12345);
 
 | Version | Änderung |
 | --- | --- |
+| 1.3 | Kachel aktualisiert nur noch einzelne Zellen statt der ganzen Tabelle (kein Flackern mehr) |
 | 1.2 | Flackerfreie Kachel-Visualisierung, Zwischenspeicher der Geräteliste (schnelle Intervalle ab 2 s), neuer Befehl `SPM_Rescan` |
 | 1.1 | Einheiten mW und mWh werden erkannt (z. B. Matter-Steckdosen) |
 | 1.0 | Erste Version: automatische Erkennung, HTML-Übersicht, Summenvariablen |

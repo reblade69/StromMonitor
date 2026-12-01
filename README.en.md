@@ -27,7 +27,7 @@ An IP-Symcon module that automatically finds the power consumption of all actuat
 - **Highlighting** of devices above a configurable power value, optional hiding of devices in standby.
 - **Totals:** total power, sum of meter readings and number of active consumers as separate variables.
 - **Automatic refresh** via timer, or manually via function or button.
-- **Tile visualization** (Symcon 7+): the instance can be added directly as a tile and refreshes without flicker.
+- **Tile visualization** (Symcon 7+): the instance can be added directly as a tile and only updates the changed values in the table, the page itself is not reloaded.
 
 ## Requirements
 
@@ -134,6 +134,7 @@ SPM_Update(12345);
 
 | Version | Change |
 | --- | --- |
+| 1.3 | Tile now updates single cells instead of the whole table (no more flicker) |
 | 1.2 | Flicker-free tile visualization, cached device list (short intervals from 2 s), new command `SPM_Rescan` |
 | 1.1 | Units mW and mWh are detected (for example Matter plugs) |
 | 1.0 | First version: automatic detection, HTML overview, total variables |

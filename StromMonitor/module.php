@@ -88,11 +88,96 @@ class StromMonitor extends IPSModule
     /** Inhalt der Kachel-Visualisierung (Symcon 7+) */
     public function GetVisualizationTile()
     {
-        $init = json_encode(json_encode(['html' => $this->GetValue('Overview')]));
-        return '<div id="spm-root"></div><script>'
-            . 'function handleMessage(data){try{var o=JSON.parse(data);'
-            . 'document.getElementById("spm-root").innerHTML=o.html;}catch(e){}}'
-            . 'handleMessage(' . $init . ');</script>';
+        $data = $this->GetBuffer('TileData');
+        if ($data === '') {
+            $data = '{}';
+        }
+
+        // Die Tabelle wird einmal aufgebaut. Spätere Meldungen ändern nur Texte einzelner Zellen,
+        // Zeilen werden nur hinzugefügt, entfernt oder verschoben, wenn sich die Geräteliste ändert.
+        $tpl = <<<'HTML'
+<style>
+.spm{font-family:inherit;color:inherit;width:100%}
+.spm table{width:100%;border-collapse:collapse;margin-bottom:14px}
+.spm th{text-align:left;font-size:.8em;opacity:.7;padding:4px 6px;border-bottom:2px solid rgba(128,128,128,.5)}
+.spm td{padding:5px 6px;border-bottom:1px solid rgba(128,128,128,.25);vertical-align:top}
+.spm .r{text-align:right;white-space:nowrap}
+.spm .sub{font-size:.75em;opacity:.6}
+.spm tr.off{opacity:.45}
+.spm tr.high{color:#e67e22;font-weight:bold}
+.spm tr.on{font-weight:bold}
+.spm .sum td{border-top:2px solid rgba(128,128,128,.5);font-weight:bold}
+.spm h4{margin:8px 0 4px 0}
+</style>
+<div class="spm">
+<h4>Aktuelle Leistung</h4>
+<table>
+<thead><tr><th>Gerät</th><th class="r">Leistung</th><th class="r">Aktualisiert</th></tr></thead>
+<tbody id="spm-power"></tbody>
+<tbody><tr id="spm-power-empty" class="sub" style="display:none"><td colspan="3">Keine Leistungsvariablen gefunden.</td></tr></tbody>
+<tfoot><tr class="sum"><td id="spm-sum-label"></td><td class="r" id="spm-sum-power"></td><td></td></tr></tfoot>
+</table>
+<div id="spm-energy-wrap">
+<h4>Zählerstände</h4>
+<table>
+<thead><tr><th>Gerät</th><th class="r">Zählerstand</th><th class="r">Aktualisiert</th></tr></thead>
+<tbody id="spm-energy"></tbody>
+<tbody><tr id="spm-energy-empty" class="sub" style="display:none"><td colspan="3">Keine Zählervariablen gefunden.</td></tr></tbody>
+<tfoot><tr class="sum"><td>Summe</td><td class="r" id="spm-sum-energy"></td><td></td></tr></tfoot>
+</table>
+</div>
+<div class="sub" id="spm-stand"></div>
+</div>
+<script>
+var spmRows = {power: {}, energy: {}};
+function spmText(el, t) { if (el.textContent !== t) { el.textContent = t; } }
+function spmPatch(tbodyId, kind, list, withClass) {
+    var tb = document.getElementById(tbodyId), map = spmRows[kind], seen = {}, ref = tb.firstChild;
+    list.forEach(function (r) {
+        var tr = map[r.id];
+        if (!tr) {
+            tr = document.createElement('tr');
+            tr.innerHTML = '<td><span class="n"></span><div class="sub s"></div></td><td class="r v"></td><td class="r sub u"></td>';
+            map[r.id] = tr;
+        }
+        seen[r.id] = true;
+        spmText(tr.querySelector('.n'), r.device);
+        var s = tr.querySelector('.s');
+        spmText(s, r.sub);
+        s.style.display = r.sub ? '' : 'none';
+        spmText(tr.querySelector('.v'), r.value);
+        spmText(tr.querySelector('.u'), r.updated);
+        if (withClass && tr.className !== r.cls) { tr.className = r.cls; }
+        if (tr !== ref) { tb.insertBefore(tr, ref); } else { ref = ref.nextSibling; }
+    });
+    Object.keys(map).forEach(function (k) {
+        if (!seen[k]) {
+            if (map[k].parentNode) { map[k].parentNode.removeChild(map[k]); }
+            delete map[k];
+        }
+    });
+    document.getElementById(tbodyId + '-empty').style.display = list.length ? 'none' : '';
+}
+function handleMessage(data) {
+    var d;
+    try { d = JSON.parse(data); } catch (e) { return; }
+    if (!d || !d.power) { return; }
+    spmPatch('spm-power', 'power', d.power, true);
+    spmText(document.getElementById('spm-sum-label'), d.sumLabel);
+    spmText(document.getElementById('spm-sum-power'), d.sumPower);
+    var wrap = document.getElementById('spm-energy-wrap');
+    wrap.style.display = d.showEnergy ? '' : 'none';
+    if (d.showEnergy) {
+        spmPatch('spm-energy', 'energy', d.energy, false);
+        spmText(document.getElementById('spm-sum-energy'), d.sumEnergy);
+    }
+    spmText(document.getElementById('spm-stand'), d.stand);
+}
+handleMessage(__INIT__);
+</script>
+HTML;
+
+        return str_replace('__INIT__', json_encode($data), $tpl);
     }
 
     private const RESCAN_SECONDS = 300;
@@ -125,13 +210,72 @@ class StromMonitor extends IPSModule
         return $items;
     }
 
-    private function UpdateTile(string $html): void
+    /** Schickt neue Daten an die Kachel, aber nur, wenn sich etwas geändert hat. */
+    private function UpdateTile(string $json): void
     {
+        if ($this->GetBuffer('TileData') === $json) {
+            return;
+        }
+        $this->SetBuffer('TileData', $json);
         try {
-            $this->UpdateVisualizationValue(json_encode(['html' => $html]));
+            $this->UpdateVisualizationValue($json);
         } catch (\Throwable $e) {
             // keine Kachel-Visualisierung verfügbar
         }
+    }
+
+    /** Daten für die Kachel: reine Texte pro Zeile, die Kachel aktualisiert damit nur einzelne Zellen. */
+    private function BuildTileData(array $power, array $energy, float $totalPower, float $totalEnergy, int $active): string
+    {
+        $minPower  = $this->ReadPropertyFloat('MinPower');
+        $highPower = $this->ReadPropertyFloat('HighPower');
+        $hideStdby = $this->ReadPropertyBoolean('HideStandby');
+        $showPath  = $this->ReadPropertyBoolean('ShowPath');
+
+        $sub = function (array $p) use ($showPath): string {
+            $s = $p['varName'] !== $p['device'] ? $p['varName'] : '';
+            if ($showPath && $p['path'] !== '') {
+                $s .= ($s !== '' ? ' · ' : '') . $p['path'];
+            }
+            return $s;
+        };
+
+        $powerRows = [];
+        foreach ($power as $p) {
+            $isOff = $p['value'] < $minPower;
+            if ($isOff && $hideStdby) {
+                continue;
+            }
+            $powerRows[] = [
+                'id'      => (string) $p['id'],
+                'device'  => $p['device'],
+                'sub'     => $sub($p),
+                'value'   => $this->FormatPower($p['value']),
+                'updated' => date('d.m. H:i', $p['updated']),
+                'cls'     => $p['value'] >= $highPower ? 'high' : ($isOff ? 'off' : 'on'),
+            ];
+        }
+
+        $energyRows = [];
+        foreach ($energy as $p) {
+            $energyRows[] = [
+                'id'      => (string) $p['id'],
+                'device'  => $p['device'],
+                'sub'     => $sub($p),
+                'value'   => number_format($p['value'], 2, ',', '.') . ' kWh',
+                'updated' => date('d.m. H:i', $p['updated']),
+            ];
+        }
+
+        return json_encode([
+            'power'      => $powerRows,
+            'energy'     => $energyRows,
+            'showEnergy' => $this->ReadPropertyBoolean('ShowEnergy'),
+            'sumLabel'   => 'Gesamt (' . $active . ' aktiv)',
+            'sumPower'   => $this->FormatPower($totalPower),
+            'sumEnergy'  => number_format($totalEnergy, 2, ',', '.') . ' kWh',
+            'stand'      => 'Stand: ' . date('d.m.Y H:i'),
+        ]);
     }
 
     private function Refresh(bool $force): void
@@ -165,8 +309,10 @@ class StromMonitor extends IPSModule
         $html = $this->RenderHTML($power, $energy, $totalPower, (float) $totalEnergy, $active);
         if ($this->GetValue('Overview') !== $html) {
             $this->SetValue('Overview', $html);
-            $this->UpdateTile($html);
         }
+
+        // Kachel: nur Werte schicken, die Seite bleibt unangetastet
+        $this->UpdateTile($this->BuildTileData($power, $energy, $totalPower, (float) $totalEnergy, $active));
     }
 
     // ------------------------------------------------------------------
