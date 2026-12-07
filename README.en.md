@@ -18,6 +18,8 @@ The table is available as a **tile** for the tile visualization. It only updates
 8. [Tips](#tips)
 9. [Troubleshooting](#troubleshooting)
 10. [Changelog](#changelog)
+11. [Origin](#origin)
+12. [Disclaimer](#disclaimer)
 
 ## Features
 
@@ -195,3 +197,21 @@ Please open an [issue on GitHub](https://github.com/reblade69/StromMonitor/issue
 | 1.2 | Tile visualization, cached device list (intervals from 2 s), new command `SPM_Rescan` |
 | 1.1 | Units mW and mWh are detected (for example Matter plugs) |
 | 1.0 | First version: automatic detection, HTML overview, total variables |
+
+## Origin
+
+This module was developed by Reblade together with **Claude** (AI assistant by Anthropic).
+Concept, testing on a real system and release are Reblade's; large parts of the code and documentation
+were written by Claude.
+
+## Disclaimer
+
+Use this module **at your own risk**. The software is provided "as is", **without warranty of any
+kind**, express or implied, including but not limited to the warranties of merchantability, fitness
+for a particular purpose and non-infringement.
+
+To the extent permitted by law, the authors accept **no liability** for any damage arising from the
+use of, or inability to use, this module – such as crashes, malfunctions or data loss in IP-Symcon, incorrect consumption values or decisions based on them. Please back up your Symcon installation
+before installing.
+
+This is not an official product of Symcon GmbH, Anthropic or any device manufacturer. All trademarks belong to their respective owners.

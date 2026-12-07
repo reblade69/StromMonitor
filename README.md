@@ -18,6 +18,8 @@ Die Tabelle gibt es als **Kachel** für die Kachel-Visualisierung. Sie aktualisi
 8. [Tipps](#tipps)
 9. [Fehlersuche](#fehlersuche)
 10. [Änderungshistorie](#änderungshistorie)
+11. [Entstehung](#entstehung)
+12. [Haftungsausschluss](#haftungsausschluss)
 
 ## Funktionsumfang
 
@@ -193,3 +195,22 @@ Bitte als [Issue auf GitHub](https://github.com/reblade69/StromMonitor/issues) m
 | 1.2 | Kachel-Visualisierung, Zwischenspeicher der Geräteliste (Intervalle ab 2 s), neuer Befehl `SPM_Rescan` |
 | 1.1 | Einheiten mW und mWh werden erkannt (z. B. Matter-Steckdosen) |
 | 1.0 | Erste Version: automatische Erkennung, HTML-Übersicht, Summenvariablen |
+
+## Entstehung
+
+Dieses Modul wurde von Reblade gemeinsam mit **Claude** (KI-Assistent von Anthropic) entwickelt.
+Konzept, Tests auf dem eigenen System und Freigabe liegen bei Reblade; große Teile des Codes und der
+Dokumentation hat Claude geschrieben.
+
+## Haftungsausschluss
+
+Die Nutzung dieses Moduls erfolgt **auf eigene Gefahr**. Die Software wird „wie besehen“ (*as is*)
+bereitgestellt, **ohne jede Gewährleistung oder Garantie**, weder ausdrücklich noch stillschweigend,
+insbesondere nicht für Funktionsfähigkeit, Fehlerfreiheit oder Eignung für einen bestimmten Zweck.
+
+Soweit gesetzlich zulässig, übernehmen die Autoren **keine Haftung** für Schäden jeglicher Art, die
+aus der Nutzung oder Nichtnutzung des Moduls entstehen – etwa Abstürze, Fehlfunktionen oder Datenverlust in IP-Symcon, falsche Verbrauchswerte oder daraus abgeleitete Entscheidungen. Bitte vor der
+Installation ein Backup der Symcon-Installation anlegen.
+
+Dies ist kein offizielles Produkt der Symcon GmbH, von Anthropic oder eines Geräteherstellers.
+Alle genannten Marken gehören ihren jeweiligen Inhabern.
